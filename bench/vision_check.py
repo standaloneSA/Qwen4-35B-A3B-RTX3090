@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Vision checks (stdlib only): PNGs drawn here, sent as data URIs. (1) colour of a square, (2) number of shapes,
 (3) the same with a large image (time to first token), (4) four images in one request. Exit code = failures."""
+from http_auth import headers as auth_headers
 import argparse, base64, http.client, json, struct, sys, time, urllib.parse, zlib
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -35,7 +36,7 @@ def ask(url, model, images, question, max_tokens=60):
     u = urllib.parse.urlparse(url)
     c = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=600)
     t0 = time.time()
-    c.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+    c.request("POST", u.path, json.dumps(body), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     data = json.loads(r.read())
     if r.status != 200:

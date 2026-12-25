@@ -85,6 +85,10 @@ loader from its author's [one-click kit](https://github.com/MiaAI-Lab/Qwen4-35B-
 it does. It has the **best quality measured here (KL 0.047, top-1 93.5%)** and writes 88 / 109 / 119 /
 101 tok/s on the unseen prompts above (TabbyAPI, MTP, 4-bit KV, n-gram table read from a SATA SSD).
 
+## Optional dual-GPU mode
+
+For two independent RTX 3090 (Ti) instances behind a cache-aware Shepherd Model Gateway, see [the experimental dual-GPU deployment guide](docs/dual-gpu.md). The original single-GPU Compose workflow is unchanged.
+
 ## Quick start
 
 ```bash

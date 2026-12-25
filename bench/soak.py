@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Worst-case memory soak (stdlib): N concurrent 8k-token chats, one ~200k-token prompt and one prompt_logprobs
 request on a 2k-token prompt, all at once; then checks /health. Exit 1 if anything failed or the server died."""
+from http_auth import headers as auth_headers
 import argparse, glob, http.client, json, os, threading, time, urllib.parse
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -9,7 +10,7 @@ OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; 
 def post(url, body, timeout=3600):
     u = urllib.parse.urlparse(url)
     c = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=timeout)
-    c.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+    c.request("POST", u.path, json.dumps(body), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     return r.status, r.read()
 
@@ -54,7 +55,7 @@ def main():
     try:
         u = urllib.parse.urlparse(args.url)
         c = http.client.HTTPConnection(u.hostname, u.port, timeout=30)
-        c.request("GET", "/health")
+        c.request("GET", "/health", headers=auth_headers())
         st = c.getresponse().status
     except Exception:  # noqa: BLE001
         st = -1

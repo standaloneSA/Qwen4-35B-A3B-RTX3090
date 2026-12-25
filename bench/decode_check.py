@@ -7,13 +7,14 @@ the two paths; bench/decode_vs_ref.py showed those flips are symmetric against B
 
     python decode_check.py --data eval.jsonl [--n 8 --prompt-len 512 --gen 256]
 """
+from http_auth import headers as auth_headers
 import argparse, http.client, json, sys, threading, urllib.parse
 
 
 def post(url, body, timeout=1800):
     u = urllib.parse.urlparse(url)
     c = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=timeout)
-    c.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+    c.request("POST", u.path, json.dumps(body), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     data = r.read()
     if r.status != 200:

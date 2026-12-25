@@ -2,6 +2,7 @@
 """N users send a request at the same moment (distinct unseen ~2k-token documents, forced 512-token answers): total output
 tokens / wall time until the last answer is complete, plus the median and worst time per user. Unlike a decode window
 this stays meaningful when the server cannot run all N at once and queues some. Stdlib only."""
+from http_auth import headers as auth_headers
 import argparse, glob, http.client, json, os, random, statistics, threading, time, urllib.parse
 
 OFF = os.environ.get("BENCH_EFFORT_OFF", "off")
@@ -14,7 +15,7 @@ def one(url, model, prompt, n, res, i, gate):
                        "ignore_eos": True, "temperature": 0, "chat_template_kwargs": {"reasoning_effort": OFF}})
     gate.wait()
     t0 = time.perf_counter()
-    c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+    c.request("POST", "/v1/chat/completions", body, auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     d = json.loads(r.read())
     res[i] = (r.status, d.get("usage", {}).get("completion_tokens", 0), time.perf_counter() - t0)

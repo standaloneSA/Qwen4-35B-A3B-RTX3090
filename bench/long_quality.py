@@ -1,5 +1,6 @@
 """Long-context quality of one server: log-probs of a long text (books), then 1,500-token passages of it repeated at the end (recall from far back).
 long_quality.py run --url U --tokens N --out F | long_quality.py compare a.json b.json"""
+from http_auth import headers as auth_headers
 import argparse, glob, json, os, sys, time, urllib.request
 BINS = [0, 8192, 32768, 65536, 131072, 196608, 262144, 327680, 393216, 524288]
 ap = argparse.ArgumentParser(); ap.add_argument("mode"); ap.add_argument("files", nargs="*"); ap.add_argument("--url"); ap.add_argument("--tokens", type=int); ap.add_argument("--out"); a = ap.parse_args()
@@ -11,7 +12,7 @@ if a.mode == "run":
         if len(ids) > a.tokens: break
     L = 1500; starts = [5000, 60000, 130000, 200000] + ([261400, 300000, 360000] if a.tokens > 365000 else []) + ([400000, 450000] if a.tokens > 465000 else []); body = ids[:a.tokens - L * len(starts)]; parts = []
     for s in starts: parts.append((s, len(body))); body = body + ids[s:s + L]
-    t = time.time(); req = urllib.request.Request(a.url + "/v1/completions", json.dumps({"model": "qwen4-35b-a3b", "prompt": body, "max_tokens": 1, "temperature": 0, "prompt_logprobs": 1, "add_special_tokens": False}).encode(), {"content-type": "application/json"})
+    t = time.time(); req = urllib.request.Request(a.url + "/v1/completions", json.dumps({"model": "qwen4-35b-a3b", "prompt": body, "max_tokens": 1, "temperature": 0, "prompt_logprobs": 1, "add_special_tokens": False}).encode(), auth_headers({"content-type": "application/json"}))
     pl = json.load(urllib.request.urlopen(req, timeout=1800))["choices"][0]["prompt_logprobs"]; lp, top = [0.0], [1]
     for i in range(1, len(body)):
         e = pl[i][str(body[i])]; lp.append(e["logprob"]); top.append(int(e.get("rank", 0) == 1))

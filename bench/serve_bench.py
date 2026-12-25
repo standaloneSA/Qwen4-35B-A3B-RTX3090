@@ -21,6 +21,7 @@ Phases (--phases, comma separated):
 Every number is client-side from streamed chunks; token counts per chunk come from the tokenizer applied to the
 streamed text (so speculative decoding that sends several tokens per chunk is counted right).
 """
+from http_auth import api_key
 import argparse, glob, http.client, json, os, random, statistics, sys, threading, time, urllib.parse
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -279,7 +280,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:8000/v1")
     ap.add_argument("--model", default="qwen4-35b-a3b")
-    ap.add_argument("--api-key")
+    ap.add_argument("--api-key", default=api_key(), help="Bearer token (default: VLLM_API_KEY or OPENAI_API_KEY)")
     ap.add_argument("--tokenizer", default=os.path.join(os.environ.get("BENCH_TOKENIZER", "models/tokenizer"), "tokenizer.json"))
     ap.add_argument("--corpus", default=os.environ.get("BENCH_CORPUS", "books"))
     ap.add_argument("--phases", default="think,ctx,cache,mixed")

@@ -4,6 +4,7 @@ asks for it back. Reports prompt tokens, time to first token (prefill speed), de
 
     python needle.py --corpus books --tokens 250000 [--depths 0.1,0.5,0.9]
 """
+from http_auth import headers as auth_headers
 import argparse, glob, http.client, json, os, random, time, urllib.parse
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -12,7 +13,7 @@ OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; 
 def stream(url, body):
     u = urllib.parse.urlparse(url)
     c = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=7200)
-    c.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+    c.request("POST", u.path, json.dumps(body), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     if r.status != 200:
         raise RuntimeError(f"HTTP {r.status}: {r.read()[:300]!r}")
