@@ -1,10 +1,11 @@
 """Shared client of lookup.py, gsm8k.py and endurance.py (books from BENCH_CORPUS)."""
+from http_auth import headers as auth_headers
 import glob, http.client, json, os, random, urllib.parse
 def chat(url, msgs, max_tokens, abort_after=None, **kw):
     """Streams one answer; returns (text, usage). abort_after: close the connection after that many pieces (returns None, None)."""
     u = urllib.parse.urlparse(url); c = http.client.HTTPConnection(u.hostname, u.port, timeout=1500)
     b = {"model": "qwen4-35b-a3b", "messages": msgs, "max_tokens": max_tokens, "temperature": 0, "stream": True, "stream_options": {"include_usage": True}, "chat_template_kwargs": {"reasoning_effort": "off"}, **kw}
-    c.request("POST", "/v1/chat/completions", json.dumps(b), {"Content-Type": "application/json"}); r = c.getresponse()
+    c.request("POST", "/v1/chat/completions", json.dumps(b), auth_headers({"Content-Type": "application/json"})); r = c.getresponse()
     if r.status != 200: raise RuntimeError(f"HTTP {r.status} {r.read()[:200]!r}")
     t, usage, n = "", {}, 0
     for l in r:
@@ -18,4 +19,4 @@ def chat(url, msgs, max_tokens, abort_after=None, **kw):
     return t, usage
 def corpus(): return "\n\n".join(open(f, errors="ignore").read() for f in sorted(glob.glob(os.environ["BENCH_CORPUS"] + "/*.txt")))
 def metric(url, name):
-    u = urllib.parse.urlparse(url); c = http.client.HTTPConnection(u.hostname, u.port, timeout=30); c.request("GET", "/metrics"); s = c.getresponse().read().decode(); return sum(float(l.split()[-1]) for l in s.splitlines() if l.startswith(name))
+    u = urllib.parse.urlparse(url); c = http.client.HTTPConnection(u.hostname, u.port, timeout=30); c.request("GET", "/metrics", headers=auth_headers()); s = c.getresponse().read().decode(); return sum(float(l.split()[-1]) for l in s.splitlines() if l.startswith(name))

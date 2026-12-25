@@ -10,6 +10,7 @@ Tests (pick with --tests, comma separated):
 Decode tok/s of a request = (completion_tokens - 1) / (t_last_chunk - t_first_chunk).
 Thinking is turned off through --extra (JSON merged into every request body).
 """
+from http_auth import api_key
 import argparse, http.client, json, random, statistics, threading, time, urllib.parse
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -168,7 +169,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:8000/v1")
     ap.add_argument("--model", default="qwen4-35b-a3b")
-    ap.add_argument("--api-key")
+    ap.add_argument("--api-key", default=api_key(), help="Bearer token (default: VLLM_API_KEY or OPENAI_API_KEY)")
     ap.add_argument("--tests", default="decode,conc,prefill,prefix")
     ap.add_argument("--max-tokens", type=int, default=512)
     ap.add_argument("--conc-tokens", type=int, default=256)

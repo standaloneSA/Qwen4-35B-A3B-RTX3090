@@ -1,0 +1,105 @@
+# Two independent, patched vLLM engines plus a cache-aware HTTP gateway.
+# Use this file INSTEAD OF docker-compose.yml (not as an override).
+name: qwen4-rtx3090-dual
+
+x-engine: &engine
+  image: ${IMAGE:-qwen4-rtx3090:latest}
+  restart: ${RESTART:-unless-stopped}
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: "3"
+  ipc: host
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    VLLM_USE_RUST_FRONTEND: "1"
+    VLLM_SPARSE_INDEXER_MAX_LOGITS_MB: "64"
+    PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+    RTX_HC_INT8: ${RTX_HC_INT8:-1}
+    RTX_W8A16: ${RTX_W8A16:-1}
+    RTX_SMALL_LINEAR: ${RTX_SMALL_LINEAR:-1}
+    RTX_EMBED_HOST: ${RTX_EMBED_HOST:-1}
+    RTX_DRAFT_CODEBOOK_HOST: ${RTX_DRAFT_CODEBOOK_HOST:-1}
+    RTX_DFLASH_VOCAB: ${RTX_DFLASH_VOCAB-/opt/qwen4-rtx3090/draft_vocab_multi.pt}
+    VLLM_API_KEY: ${VLLM_API_KEY:?Set VLLM_API_KEY in .env before starting dual mode}
+  entrypoint: ["/bin/bash", "/opt/qwen4-rtx3090/serve.sh"]
+  healthcheck:
+    test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+    interval: 30s
+    timeout: 5s
+    start_period: 1800s
+    retries: 3
+
+services:
+  qwen4-gpu0:
+    <<: *engine
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU0_ID:-0}"]
+              capabilities: [gpu]
+    volumes:
+      - ${MODELS_DIR:-./models}:/models:ro
+      - vllm-cache-gpu0:/root/.cache
+
+  qwen4-gpu1:
+    <<: *engine
+    # On cold start, load one checkpoint at a time to limit peak host RAM/I/O.
+    depends_on:
+      qwen4-gpu0:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU1_ID:-1}"]
+              capabilities: [gpu]
+    volumes:
+      - ${MODELS_DIR:-./models}:/models:ro
+      - vllm-cache-gpu1:/root/.cache
+
+  router:
+    image: ${SMG_IMAGE:-ghcr.io/smg-project/smg:1.14.0}
+    restart: ${RESTART:-unless-stopped}
+    logging: *logging
+    depends_on:
+      qwen4-gpu0:
+        condition: service_healthy
+      qwen4-gpu1:
+        condition: service_healthy
+    environment:
+      SMG_API_KEY: ${VLLM_API_KEY:?Set VLLM_API_KEY in .env before starting dual mode}
+    command:
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --admin-port
+      - "8001"
+      - --worker-urls
+      - http://qwen4-gpu0:8000
+      - http://qwen4-gpu1:8000
+      - --policy
+      - ${SMG_POLICY:-cache_aware}
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-8000}:8000"
+      - "127.0.0.1:${SMG_METRICS_PORT:-29000}:29000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+
+volumes:
+  vllm-cache-gpu0:
+  vllm-cache-gpu1:

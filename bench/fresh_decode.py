@@ -5,6 +5,7 @@ Every prompt is used once. The first --warm rounds (all four kinds) are discarde
 compilation, graph capture and draft calibration are done by then, and nothing can be copied from an earlier answer to
 the same question. Same prompts in the same order for every engine. tok/s = (tokens - 1) / (last - first token time),
 tokens from the server's usage. A second pass over the measured prompts (--again) shows what repetition adds."""
+from http_auth import headers as auth_headers
 import argparse, http.client, json, os, statistics, time, urllib.parse
 
 OFF = os.environ.get("BENCH_EFFORT_OFF", "off")
@@ -34,7 +35,7 @@ def run(url, model, prompt, n):
     c.request("POST", "/v1/chat/completions", json.dumps({
         "model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": n, "temperature": 0,
         "stream": True, "stream_options": {"include_usage": True},
-        "chat_template_kwargs": {"reasoning_effort": OFF}}), {"Content-Type": "application/json"})
+        "chat_template_kwargs": {"reasoning_effort": OFF}}), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     if r.status != 200:
         raise RuntimeError(f"HTTP {r.status}: {r.read()[:200]!r}")
@@ -59,7 +60,7 @@ def spec_counters(url):
     u = urllib.parse.urlparse(url)
     try:
         c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=20)
-        c.request("GET", "/metrics")
+        c.request("GET", "/metrics", headers=auth_headers())
         t = c.getresponse().read().decode(errors="ignore")
         val = [sum(float(l.rsplit(" ", 1)[1]) for l in t.splitlines() if l.startswith(f"vllm:spec_decode_num_{k}_total{{"))
                for k in ("drafts", "accepted_tokens")]

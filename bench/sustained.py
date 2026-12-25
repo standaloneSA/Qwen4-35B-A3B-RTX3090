@@ -2,6 +2,7 @@
 """N users who each send a new request as soon as the last answer is complete (distinct unseen ~2k-token documents, 512-token
 answers). Output tokens per second from the server's own counter over a window after ramp-up, requests running and waiting,
 KV usage, and the time per answer. The steady counterpart of burst.py, where the last few requests run alone. Stdlib only."""
+from http_auth import headers as auth_headers
 import argparse, glob, http.client, json, os, random, statistics, threading, time, urllib.parse, urllib.request
 
 OFF = os.environ.get("BENCH_EFFORT_OFF", "off")
@@ -9,7 +10,7 @@ OFF = os.environ.get("BENCH_EFFORT_OFF", "off")
 
 def metrics(url):
     out = {}
-    for line in urllib.request.urlopen(url + "/metrics", timeout=30).read().decode().splitlines():
+    for line in urllib.request.urlopen(urllib.request.Request(url + "/metrics", headers=auth_headers()), timeout=30).read().decode().splitlines():
         if line.startswith(("vllm:generation_tokens_total", "vllm:num_requests_running", "vllm:num_requests_waiting{", "vllm:kv_cache_usage_perc",
                             "vllm:num_preemptions_total")):
             k = line.split("{")[0]; out[k[5:]] = out.get(k[5:], 0.0) + float(line.rsplit(" ", 1)[1])
@@ -40,7 +41,7 @@ def main():
                 t = time.perf_counter()
                 try:
                     c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=600)
-                    c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"}); r = c.getresponse(); r.read()
+                    c.request("POST", "/v1/chat/completions", body, auth_headers({"Content-Type": "application/json"})); r = c.getresponse(); r.read()
                     (times if r.status == 200 else errors).append((time.perf_counter(), time.perf_counter() - t))
                 except Exception as e:  # noqa: BLE001
                     errors.append((time.perf_counter(), repr(e))); time.sleep(1)

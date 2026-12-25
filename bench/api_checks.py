@@ -4,6 +4,7 @@ streaming usage, a multi-turn follow-up. Exit code = number of failed checks.
 
     python api_checks.py [--url http://127.0.0.1:8000/v1]
 """
+from http_auth import headers as auth_headers
 import argparse, http.client, json, sys, urllib.parse
 import os as _os
 OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; TensorFold: "none"
@@ -12,7 +13,7 @@ OFF = _os.environ.get("BENCH_EFFORT_OFF", "off")  # vLLM qwen4 template: "off"; 
 def post(url, body, stream=False):
     u = urllib.parse.urlparse(url)
     c = http.client.HTTPConnection(u.hostname or "127.0.0.1", u.port or 80, timeout=600)
-    c.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+    c.request("POST", u.path, json.dumps(body), auth_headers({"Content-Type": "application/json"}))
     r = c.getresponse()
     data = r.read()
     if r.status != 200:
@@ -39,7 +40,7 @@ def main():
 
     def names():  # exactly one served name, and it answers
         import urllib.request
-        ids = [m["id"] for m in json.load(urllib.request.urlopen(args.url.rstrip("/") + "/models", timeout=30))["data"]]
+        ids = [m["id"] for m in json.load(urllib.request.urlopen(urllib.request.Request(args.url.rstrip("/") + "/models", headers=auth_headers()), timeout=30))["data"]]
         r = post(chat, {"model": "qwen4-35b-a3b", "messages": [{"role": "user", "content": "Say OK."}], "max_tokens": 8, **off})
         return ids == ["qwen4-35b-a3b"], f"{ids} {r['choices'][0]['message']['content']}"
 

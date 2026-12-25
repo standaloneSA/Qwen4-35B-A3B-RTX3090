@@ -2,6 +2,7 @@
 """What could a draft length chosen per step gain? Records the accepted drafts of every decode step (tokens per streamed chunk) on
 the benchmark prompts, then replays rules on them: fixed K, K from the recent acceptance (known two steps late, as with async
 scheduling), and the bound of knowing each step's acceptance in advance. Step time: 8.88 ms at K=4, 0.35 ms per draft token (measured)."""
+from http_auth import headers as auth_headers
 import http.client, json, sys
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import fresh_decode as F
@@ -12,7 +13,7 @@ T4, PER = 8.88, 0.35
 def record(prompt):
     c = http.client.HTTPConnection("127.0.0.1", 8000, timeout=600)
     c.request("POST", "/v1/chat/completions", json.dumps({"model": "qwen4-35b-a3b", "messages": [{"role": "user", "content": prompt}], "max_tokens": 512,
-              "temperature": 0, "stream": True, "return_token_ids": True, "chat_template_kwargs": {"reasoning_effort": "off"}}), {"Content-Type": "application/json"})
+              "temperature": 0, "stream": True, "return_token_ids": True, "chat_template_kwargs": {"reasoning_effort": "off"}}), auth_headers({"Content-Type": "application/json"}))
     out = []
     for raw in c.getresponse():
         if raw.startswith(b"data: {"):
